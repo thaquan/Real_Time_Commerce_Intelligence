@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "real-time-commerce-intelligence"
+version = "0.1.0"
+requires-python = ">=3.10,<3.14"
+dependencies = ["duckdb==1.4.1", "pytz==2025.2", "openpyxl==3.1.5", "pyarrow==21.0.0"]
+
+[project.optional-dependencies]
+oltp = ["psycopg[binary]==3.2.10"]
+ga4 = ["google-cloud-bigquery==3.38.0"]
+ga4-storage = ["google-cloud-bigquery==3.38.0", "google-cloud-bigquery-storage==2.43.0"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--import-mode=importlib --strict-markers"
+markers = ["integration: real service integration", "e2e: end-to-end system", "performance: measured load test"]

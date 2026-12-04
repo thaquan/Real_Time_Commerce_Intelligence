@@ -1,0 +1,22 @@
+{
+  "ga4": {
+    "kind": "historical_obfuscated",
+    "table": "bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*",
+    "start_date": "2020-11-01",
+    "end_date": "2021-01-31",
+    "url": "https://developers.google.com/analytics/bigquery/web-ecommerce-demo-dataset",
+    "license": "Review source terms before redistribution",
+    "identity_namespace": "ga4"
+  },
+  "uci": {
+    "kind": "independent_historical_retailer",
+    "url": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+    "license": "CC BY 4.0",
+    "identity_namespace": "uci"
+  },
+  "sim": {
+    "kind": "synthetic",
+    "seed": 42,
+    "identity_namespace": "sim"
+  }
+}
