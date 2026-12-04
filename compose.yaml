@@ -70,9 +70,12 @@ services:
     command: ["--master", "local[2]", "--driver-memory", "1g", "/workspace/scripts/spark_smoke.py"]
     environment:
       SPARK_LOCAL_IP: 127.0.0.1
+      PYTHONPATH: /workspace/src
     volumes:
       - ./:/workspace:ro
       - spark_checkpoints:/checkpoints
+      - ./data/exports/spark:/stream
+      - ./data/exports/spark-ivy:/ivy
     mem_limit: 2200m
   connect:
     image: quay.io/debezium/connect:3.2.4.Final
