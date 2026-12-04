@@ -14,3 +14,7 @@ Run `python -m venv .venv` (Python 3.10-3.13), then `.venv\Scripts\python.exe -m
 ## Data acquisition
 
 Use the [acquisition runbook](docs/runbook/data_acquisition.md) to acquire UCI, generate a labeled synthetic fixture, or extract GA4 through a verified no-billing sandbox. The [source dictionary](docs/data_dictionary/SOURCE_ACQUISITION.md) documents grain, provenance, time, currency and schema policies. Source data is stored locally and is not tracked.
+
+## Transaction simulator and replay
+
+See the [OLTP and replay runbook](docs/runbook/oltp_and_replay.md) for the local PostgreSQL schema, seeded synthetic transactions, GA4 replay and checkpoint recovery. Kafka ingestion is a separate integration.
