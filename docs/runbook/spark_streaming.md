@@ -156,3 +156,33 @@ are independent of merge timing. No exactly-once insert guarantee.
 
 Use scripts/check_spark_clickhouse.py with --input pointing to the accepted
 classified QA landing and --root pointing to a new QA directory.
+
+## Checkpoint recovery
+
+The recovery runner injects a real Spark query exception immediately before
+or after synchronous ClickHouse insertion, only in isolated qa_stream
+databases. Do not use failure injection against production-style databases.
+
+```powershell
+$run = "qa-recovery-" + (Get-Date -Format yyyyMMddHHmmss)
+# Replace <clickhouse-qa-run> with the accepted 480-event ledger fixture.
+docker compose run --rm --no-deps spark --master "local[2]" --driver-memory 1g --conf spark.ui.enabled=false /workspace/scripts/check_spark_recovery.py --input "/stream/<clickhouse-qa-run>/ledger" --root "/stream/$run"
+```
+
+Both failure modes left batch 0 uncommitted. Before-insert failure had zero
+visible IDs; after-insert failure had all 480. Retrying with the same
+checkpoint recovered 480 canonical IDs, identical original-time windows
+and cashflow; another restart consumed zero new rows. A fresh-checkpoint
+replay consumed 480 again without changing logical metrics. The CLI also
+supports --qa-fail-at before or after with an isolated qa_stream_ database.
+A separate actual Docker driver run failed after insert with exit code 1;
+a new container using the same checkpoint retried 480 rows and committed
+the batch. Independent ClickHouse CLI readback confirmed 480 canonical IDs
+and the same 9500.67/3361.06/6139.61 USD totals.
+
+These are application failure and driver restart tests, not host power-loss
+or broker/network-partition tests. Do not remove checkpoints to recover from
+a transient failure. Inspect the failure, restart with matching source,
+sink and checkpoint configuration. A deliberate fresh checkpoint is a
+replay, not a continuation. Physical inserts are at-least-once; the
+canonical serving views reconcile duplicate logical IDs.
