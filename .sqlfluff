@@ -1,0 +1,11 @@
+[sqlfluff]
+templater = raw
+max_line_length = 100
+rules = LT01,LT02,LT05,LT12,CP01,AL01,AL02
+
+[sqlfluff:indentation]
+indent_unit = space
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper

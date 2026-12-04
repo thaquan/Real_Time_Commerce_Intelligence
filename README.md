@@ -6,3 +6,7 @@ Portfolio project: near-real-time event processing and customer analytics. Histo
 Requirements: Docker Desktop Linux engine / Compose, Git. Run `powershell -ExecutionPolicy RemoteSigned -File scripts/bootstrap.ps1` then `docker compose --profile core up -d --wait --wait-timeout 300`. Use `scripts/smoke.ps1` to check the services. Stop using `docker compose --profile core --profile cdc --profile observability down` (preserves volumes). Do not use `down -v` unless intentional data deletion.
 
 Free-first: no paid cloud services or billing activation in current scope. Development services are not production-hardened.
+
+## Development checks
+
+Run `python -m venv .venv` (Python 3.10-3.13), then `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`, `.venv\Scripts\python.exe scripts/check_quality.py`. For the isolated Spark job run `docker compose --profile spark run --rm --no-deps spark`. The Spark job is a runtime smoke test, not a Kafka connector test. CI targets Python 3.10, 3.12 and 3.13; the official Spark image contains Python 3.10.12; GitHub execution requires a remote repository. Optional CDC and observability profiles are enabled only when required.

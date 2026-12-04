@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: commerce-quality
+        name: Commerce quality gate (activate project venv first)
+        entry: python scripts/check_quality.py
+        language: system
+        pass_filenames: false
+        always_run: true
