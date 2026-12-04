@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Commerce event envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_system",
+    "schema_version",
+    "event_id",
+    "event_type",
+    "event_time",
+    "replay_event_time",
+    "ingest_time",
+    "user_id",
+    "session_id",
+    "payload",
+    "run_id"
+  ],
+  "properties": {
+    "source_system": {
+      "enum": [
+        "ga4",
+        "sim"
+      ]
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "replay_event_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ingest_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "user_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "session_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "payload": {
+      "type": "object"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

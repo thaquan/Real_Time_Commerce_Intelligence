@@ -1,0 +1,3 @@
+# Event envelope and source boundaries
+
+V1 JSON schema is contracts/event-v1.schema.json. Python validation additionally requires nonblank identifier strings and UTC offsets; original event, replay and ingestion timestamps are separate. GA4 and sim events are allowed; UCI is a separate batch case, CDC uses a later separate envelope. Unknown fields at envelope level rejected; payload is an object with event-specific schema planned for T01/T02. Null user/session IDs remain null and are excluded from user/session metrics. Keys are namespaced by source. Never substitute simulated data for GA4 without labeling. Invalid records receive error codes and must be quarantined by T03. Store no personal names, credentials or raw PII in event IDs or fixtures.
