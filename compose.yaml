@@ -71,6 +71,8 @@ services:
     environment:
       SPARK_LOCAL_IP: 127.0.0.1
       PYTHONPATH: /workspace/src
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-commerce}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run bootstrap first}
     volumes:
       - ./:/workspace:ro
       - spark_checkpoints:/checkpoints

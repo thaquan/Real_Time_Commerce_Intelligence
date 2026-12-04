@@ -118,3 +118,41 @@ Measured with the actual 28-record ingestion fixture: 28 archived (24 valid,
 4 invalid), 28 unique Kafka coordinates, exact archive/landing equality,
 zero new rows on restart from the same checkpoint. Compaction reduced four
 Parquet files to three while preserving all 28 rows and the full multiset.
+
+## ClickHouse serving sink
+
+Start the existing local ClickHouse service and use the same Spark image.
+The Compose service passes ClickHouse credentials from the ignored .env.
+The sink uses synchronous HTTP inserts, bounded chunks and a separate
+foreachBatch checkpoint. The local credentials are not production access
+controls. Do not expose the endpoint publicly.
+
+```powershell
+docker compose up -d --wait clickhouse
+docker compose run --rm --no-deps spark --master "local[2]" --driver-memory 1g --conf spark.ui.enabled=false /workspace/scripts/spark_clickhouse.py --input "/stream/<ingest-run>/classified" --checkpoint "/stream/<serving-run>/checkpoint" --database commerce_stream
+```
+
+The serving input intentionally includes all valid classified arrivals,
+including late records; it is independent of the watermark-bounded online
+Silver/window query. SQL definitions are in sql/clickhouse. ReplacingMergeTree
+stores exact record versions and may merge physical duplicates asynchronously.
+The canonical view groups by source_system and event_id and selects a stable
+winner ordered by Kafka topic, partition, offset and row hash. This is a
+deterministic conflict policy, not a claim of global Kafka arrival order.
+Do not query raw fact counts as business metrics. Event counts use original
+event time in 1/5/15-minute windows, not replay time. Synthetic USD cashflow
+uses canonical successful payment and refund IDs; purchases are not counted
+again. GA4 revenue and session funnel semantics are not inferred here.
+
+The local ClickHouse acceptance runner uses an isolated qa_stream database,
+24 valid events from the actual Kafka landing (12 GA4 and 12 synthetic) and
+480 separately labeled simulator fixture events. It checks canonical IDs,
+original/replay/ingest clocks to microseconds, event-count totals and the
+independent simulator payment/refund ledger. Replaying the 480 rows with a
+new checkpoint left 504 canonical IDs (492 sim, 12 GA4) and synthetic paid
+USD 9500.67, refunded USD 3361.06, net USD 6139.61 unchanged. Physical rows
+were 984 at measurement, before asynchronous replacement; logical results
+are independent of merge timing. No exactly-once insert guarantee.
+
+Use scripts/check_spark_clickhouse.py with --input pointing to the accepted
+classified QA landing and --root pointing to a new QA directory.
