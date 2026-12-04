@@ -1,10 +1,12 @@
 from collections import Counter
+from datetime import datetime
 from decimal import Decimal
 
 import pytest
 
 from commerce_intelligence.quality.event_contract import validate_event
 from commerce_intelligence.simulator.generator import generate
+from commerce_intelligence.simulator.scenarios import fixtures
 
 
 def test_seeded_lifecycle_and_financial_invariants():
@@ -44,3 +46,14 @@ def test_seeded_lifecycle_and_financial_invariants():
 def test_invalid_session_counts(count):
     with pytest.raises(ValueError):
         generate(42, count)
+
+
+def test_anomaly_fixture_order_duplicate_and_late():
+    cases = {r["case"]: r["event"] for r in fixtures()}
+    assert cases["normal"] == cases["duplicate"]
+    assert cases["out_of_order"]["event_time"] < cases["normal_later"]["event_time"]
+    assert datetime.fromisoformat(cases["late"]["ingest_time"]) > datetime.fromisoformat(
+        cases["late"]["event_time"]
+    )
+    assert validate_event(cases["malformed"]) == ["event_time.invalid_utc"]
+    assert all(not validate_event(e) for k, e in cases.items() if k != "malformed")
