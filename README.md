@@ -18,3 +18,7 @@ Use the [acquisition runbook](docs/runbook/data_acquisition.md) to acquire UCI, 
 ## Transaction simulator and replay
 
 See the [OLTP and replay runbook](docs/runbook/oltp_and_replay.md) for the local PostgreSQL schema, seeded synthetic transactions, GA4 replay and checkpoint recovery. Kafka ingestion is a separate integration.
+
+## Streaming ingestion and processing
+
+See the [Kafka ingestion runbook](docs/runbook/kafka_ingestion.md) and [Spark streaming runbook](docs/runbook/spark_streaming.md) for reproducible local Kafka, event-time processing, Parquet archival, ClickHouse canonical serving, recovery tests and measured performance. The benchmark is a bounded local workload, not a production latency guarantee.

@@ -186,3 +186,41 @@ a transient failure. Inspect the failure, restart with matching source,
 sink and checkpoint configuration. A deliberate fresh checkpoint is a
 replay, not a continuation. Physical inserts are at-least-once; the
 canonical serving views reconcile duplicate logical IDs.
+
+## Bounded throughput and resource profile
+
+```powershell
+$run = "qa-perf-" + (Get-Date -Format yyyyMMddHHmmss)
+.\.venv\Scripts\python.exe scripts/prepare_spark_load.py --run $run --seconds 10
+docker compose run --rm --no-deps spark --master "local[2]" --driver-memory 1g --conf spark.ui.enabled=false --conf spark.jars.ivy=/ivy --packages org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1 /workspace/scripts/check_spark_performance.py --root "/stream/$run"
+```
+
+The producer creates three labeled synthetic cohorts, captures Kafka offset
+bounds and measures actual acknowledgement rates. The runner then consumes
+the same bounded Kafka backlog with two profiles, validates all IDs and end
+offsets, and measures the highest-rate cohort's dedup state. It archives
+and serves all valid classified rows from the selected profile and verifies
+canonical IDs. No concurrent QA producers should run.
+
+Measured producer rates: 10.09, 98.58 and 491.93 events/s (100, 1000 and 5000
+records respectively). Spark local[2], 1 GiB driver, single Kafka broker:
+
+| Max offsets / shuffle partitions | Batches | Ingest seconds | Ingest events/s | Max trigger ms | Dedup events/s | Peak state bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1000 / 3 | 7 | 38.094 | 160.13 | 10207 | 312.85 | 2230704 |
+| 3000 / 6 | 3 | 12.146 | 502.21 | 3768 | 383.19 | 2115920 |
+
+Both profiles consumed exactly 6100 arrivals and 5000 high-rate-cohort
+state rows, zero invalid or watermark drops in this controlled workload,
+zero remaining source offsets. The second profile was selected for the
+measured run; it also benefited from JVM/connector warm-up. This is not
+a controlled causal comparison or evidence that six partitions is
+universally optimal. The defaults are unchanged pending repeated tuning.
+Parquet archive 6100 rows in 5.842 s; ClickHouse 6100 canonical rows in
+8.612 s (708.33 events/s), all exact IDs reconciled. Container cgroup
+peak memory 1323388928 bytes of 2306867200 limit, aggregate CPU time
+159.381 s during 113.682 s measured benchmark wall time. The measured
+p95 ingest-to-final-verification ages by rate were 232.345, 222.311 and
+212.017 s; they include preloading, sequential profile trials and staged
+processing, not live end-to-end latency. No sustained 500/s SLA, live
+continuous end-to-end latency or multi-node capacity claim.
