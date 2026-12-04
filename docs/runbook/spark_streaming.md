@@ -88,3 +88,33 @@ Five online IDs and six offline canonical IDs reconciled. One missing ID
 matched the intentionally late record. Finalized windows of 1/5/15 minutes
 each contained four events, exactly matching the independent Python oracle;
 all offline windows including the late event also reconciled.
+
+## Durable Parquet archive and compaction
+
+The archive stage reads the classified landing, including malformed records
+and duplicate logical IDs, and writes an append-only Parquet file sink.
+Partition keys are source_namespace, archive_date and route. Valid rows
+use the original UTC event date; invalid rows use the Kafka broker date.
+Retain raw bytes, IDs, timestamps and Kafka coordinates. The separate
+deduplicated Parquet stage remains the online silver output; finalized
+window files are the event-count aggregate output. The archive is the
+lossless input for offline audit and backfill.
+
+```powershell
+$run = "qa-archive-" + (Get-Date -Format yyyyMMddHHmmss)
+# Replace <ingest-run> with an accepted 28-record ingestion QA run.
+docker compose run --rm --no-deps spark --master "local[2]" --driver-memory 1g --conf spark.ui.enabled=false /workspace/scripts/check_spark_archive.py --input "/stream/<ingest-run>/classified" --root "/stream/$run"
+```
+
+Use scripts/spark_archive.py archive with --input, --output and --checkpoint
+for routine runs. Use compact with a separate, new --output and optional
+--partitions after stopping the archive writer. Compaction repartitions
+by archive keys, never replaces existing data, and compares row counts and
+full record multisets in both directions. Keep the old snapshot until a
+verified replacement is selected explicitly. Do not compact an active
+streaming sink or mutate its metadata log. All checkpoints are independent.
+
+Measured with the actual 28-record ingestion fixture: 28 archived (24 valid,
+4 invalid), 28 unique Kafka coordinates, exact archive/landing equality,
+zero new rows on restart from the same checkpoint. Compaction reduced four
+Parquet files to three while preserving all 28 rows and the full multiset.
