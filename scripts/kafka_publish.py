@@ -16,11 +16,16 @@ def main() -> None:
     parser.add_argument("input", type=Path)
     parser.add_argument("--source", choices=("ga4", "sim"))
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--rate", type=float, help="Target input records per second")
     parser.add_argument("--qa", action="store_true")
     parser.add_argument("--bootstrap-servers", default=bootstrap_servers(ROOT))
     args = parser.parse_args()
     publisher = KafkaPublisher(args.bootstrap_servers, args.qa)
-    print(json.dumps(publish_file(publisher, args.input, args.source, args.limit), sort_keys=True))
+    print(
+        json.dumps(
+            publish_file(publisher, args.input, args.source, args.limit, args.rate), sort_keys=True
+        )
+    )
 
 
 if __name__ == "__main__":

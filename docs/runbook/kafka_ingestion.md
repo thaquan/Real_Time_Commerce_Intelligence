@@ -79,3 +79,40 @@ Expired committed offsets fail instead of silently jumping to a newer position.
 and lag; uninitialized or expired positions have unknown lag. No global ordering
 or consumer-side deduplication is claimed. Duplicate, late and out-of-order
 events remain available for downstream processing.
+
+## Rate control and measured local benchmark
+
+Use --rate to pace input records per second. The monotonic scheduler tolerates
+short OS scheduling jitter (up to the larger of one interval or 20 ms) and
+discards prolonged backlog instead of sending an unbounded catch-up burst.
+The reported throughput includes validation, enqueueing and final delivery
+acknowledgements; it is not an instantaneous per-second hard cap.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/kafka_publish.py data/exports/sim/sim-commerce-42-80/events.jsonl --source sim --qa --rate 100
+.\.venv\Scripts\python.exe scripts/kafka_benchmark.py --seconds 10
+```
+
+The benchmark uses only the QA synthetic topic, a fresh consumer group per
+rate and initial offsets at current high watermarks. Do not run other QA
+producers concurrently. It reconciles producer acknowledgements, immutable
+consumer journal IDs, source coordinates and committed offset deltas. Lag
+is sampled about every 0.5 seconds, so sampled peak is not an exact maximum.
+The acceptance range is 90%-105% of the target; all records must reconcile
+and final lag must be zero. The CLI exits nonzero on failure.
+
+Measured on the local single-broker Kafka 4.0.2 Docker setup, Windows Python
+3.13, 10-second nominal workloads, batch size 100:
+
+| Target events/s | Sent/acknowledged/consumed | Producer seconds | Actual events/s | Sampled peak lag | Final lag |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 100/100/100 | 9.906 | 10.10 | 99 | 0 |
+| 100 | 1000/1000/1000 | 9.996 | 100.04 | 101 | 0 |
+| 500 | 5000/5000/5000 | 10.266 | 487.06 | 180 | 0 |
+
+All 6,100 records were reconciled with unique journal IDs and no invalid
+records in these controlled runs. An initial 500/s trial achieved only
+384.22/s because of scheduling overhead; the bounded jitter adjustment
+passed the rerun. Results are short local measurements, not a production
+capacity guarantee, long-duration stress test or end-to-end Spark latency.
+Generated journals stay under ignored data/exports/kafka_benchmark.

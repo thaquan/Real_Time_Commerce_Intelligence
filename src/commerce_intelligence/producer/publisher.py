@@ -8,6 +8,7 @@ from pathlib import Path
 
 from confluent_kafka import Producer
 
+from commerce_intelligence.producer.rate import RateLimiter
 from commerce_intelligence.producer.records import Record, prepare_record
 from commerce_intelligence.producer.topics import topic_names
 
@@ -83,17 +84,32 @@ def publish_lines(
     name: str,
     expected_source: str | None = None,
     limit: int | None = None,
+    rate: float | None = None,
 ) -> dict:
     """Publish a JSONL input lazily; each physical line is accounted for."""
     if limit is not None and limit < 1:
         raise ValueError("limit must be positive")
+    limiter = RateLimiter(rate) if rate is not None else None
+    started = time.monotonic()
     for number, raw in enumerate(islice(lines, limit), 1):
+        if limiter is not None:
+            limiter.wait()
         publisher.send(
             prepare_record(
                 raw.rstrip(b"\r\n"), {"kind": "file", "name": name, "line": number}, expected_source
             )
         )
-    return publisher.finish()
+    result = publisher.finish()
+    if rate is not None:
+        elapsed = time.monotonic() - started
+        result.update(
+            {
+                "target_rate": rate,
+                "elapsed_seconds": elapsed,
+                "events_per_second": result["delivered"] / elapsed if elapsed > 0 else 0.0,
+            }
+        )
+    return result
 
 
 def publish_file(
@@ -101,7 +117,8 @@ def publish_file(
     path: Path,
     expected_source: str | None = None,
     limit: int | None = None,
+    rate: float | None = None,
 ) -> dict:
     """Send a local replay or simulator export without loading the entire file."""
     with path.open("rb") as stream:
-        return publish_lines(publisher, stream, path.name, expected_source, limit)
+        return publish_lines(publisher, stream, path.name, expected_source, limit, rate)
