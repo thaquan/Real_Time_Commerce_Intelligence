@@ -1,0 +1,8 @@
+{
+  "partitions": 3,
+  "replication_factor": 1,
+  "retention_ms": 172800000,
+  "retention_bytes": 268435456,
+  "event_max_bytes": 1048576,
+  "invalid_max_bytes": 2097152
+}
