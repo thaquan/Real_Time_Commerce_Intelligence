@@ -54,3 +54,28 @@ replaying a file can publish duplicate logical event IDs. Invalid records retain
 raw SHA256, byte count, errors, source coordinate and a bounded Base64 raw prefix;
 oversized payloads are flagged truncated. Treat invalid topics as sensitive local
 data, not logs or public artifacts. No payload values are printed.
+
+## Consumer, quarantine and replay
+
+```powershell
+.\.venv\Scripts\python.exe scripts/kafka_consume.py --qa --source sim --group commerce-smoke --limit 480
+.\.venv\Scripts\python.exe scripts/kafka_consume.py --qa --source sim --group commerce-smoke --inspect
+```
+
+The smoke consumer independently validates source, envelope and partition key.
+Malformed Kafka records go to the invalid topic with original topic, partition,
+offset, error codes and bounded raw bytes. Valid records are stored as immutable
+local JSONL batches under data/exports/kafka, not printed. Source offsets are
+committed synchronously only after local batch publication and DLQ acknowledgements.
+A crash between sink publication and offset commit can repeat records; consumers
+must tolerate at-least-once delivery. Local files are not a production transaction
+coordinator. This is a smoke consumer, not a replacement for Spark processing.
+
+Restart with the same group to resume committed offsets. The initial --start
+policy applies only to uncommitted partitions. To replay retained data, use a
+new group with --start earliest; never reset a shared group's offsets implicitly.
+Expired committed offsets fail instead of silently jumping to a newer position.
+--inspect is read-only and reports low/high watermarks, committed next offsets
+and lag; uninitialized or expired positions have unknown lag. No global ordering
+or consumer-side deduplication is claimed. Duplicate, late and out-of-order
+events remain available for downstream processing.
