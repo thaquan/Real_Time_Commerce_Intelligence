@@ -20,6 +20,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -e .[ga4] --no-deps
       - run: python scripts/check_quality.py
       - name: Validate compose (no credentials)
         run: cp .env.example .env && docker compose --profile core --profile cdc --profile spark --profile observability config --quiet

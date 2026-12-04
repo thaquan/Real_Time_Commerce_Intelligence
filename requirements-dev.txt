@@ -2,3 +2,9 @@ pytest==8.4.2
 ruff==0.13.3
 sqlfluff==3.4.2
 pre-commit==4.3.0
+# Keep runtime pins in sync with pyproject.toml for read-only Spark tests.
+duckdb==1.4.1
+pytz==2025.2
+openpyxl==3.1.5
+pyarrow==21.0.0
+google-cloud-bigquery==3.38.0
