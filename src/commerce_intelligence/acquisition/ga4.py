@@ -122,8 +122,37 @@ def _query(client: bigquery.Client, sql: str, budget: int) -> tuple:
     return job, job.result(page_size=5000, timeout=300), estimate
 
 
-def acquire(root: Path, project: str, start: date, end: date) -> list[dict]:
+def _storage_batches(
+    job: bigquery.QueryJob, project: str, schema: pa.Schema
+) -> Iterator[pa.RecordBatch]:
+    """Read a query result as Arrow using the optional Storage Read API SDK."""
+    from google.cloud import bigquery_storage_v1
+
+    credentials, _ = default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    destination = job.destination
+    table = (
+        f"projects/{destination.project}/datasets/{destination.dataset_id}"
+        f"/tables/{destination.table_id}"
+    )
+    with bigquery_storage_v1.BigQueryReadClient(credentials=credentials) as reader:
+        request = bigquery_storage_v1.types.ReadSession(
+            table=table, data_format=bigquery_storage_v1.types.DataFormat.ARROW
+        )
+        session = reader.create_read_session(
+            parent=f"projects/{project}", read_session=request, max_stream_count=1, timeout=60
+        )
+        for stream in session.streams:
+            rows = reader.read_rows(stream.name, timeout=300).rows(session)
+            for page in rows.pages:
+                yield page.to_arrow().cast(schema)
+
+
+def acquire(
+    root: Path, project: str, start: date, end: date, *, transport: str = "rest"
+) -> list[dict]:
     """Extract daily nested Parquet partitions with counts and resumable checksums."""
+    if transport not in ("rest", "storage"):
+        raise ValueError("Unknown GA4 transport")
     selected = list(days(start, end))
     results = []
     client = sandbox_client(project)
@@ -159,10 +188,15 @@ def acquire(root: Path, project: str, start: date, end: date) -> list[dict]:
                 with pq.ParquetWriter(
                     stage / "events.parquet", schema, compression="zstd"
                 ) as writer:
-                    for page in rows.pages:
-                        batch = [_plain(row) for row in page]
-                        writer.write_table(pa.Table.from_pylist(batch, schema=schema))
-                        count += len(batch)
+                    if transport == "storage":
+                        for batch in _storage_batches(job, project, schema):
+                            writer.write(batch)
+                            count += batch.num_rows
+                    else:
+                        for page in rows.pages:
+                            batch = [_plain(row) for row in page]
+                            writer.write_table(pa.Table.from_pylist(batch, schema=schema))
+                            count += len(batch)
                 if (
                     count != expected
                     or pq.ParquetFile(stage / "events.parquet").metadata.num_rows != count
@@ -172,6 +206,7 @@ def acquire(root: Path, project: str, start: date, end: date) -> list[dict]:
                     stage,
                     {
                         "source_system": "ga4",
+                        "transport": transport,
                         "partition": key,
                         "url": URL,
                         "license": "Google sample dataset; review source terms before redistribution",

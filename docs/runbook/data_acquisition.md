@@ -93,7 +93,17 @@ Only after the single-day extraction and profile succeed, run the range:
 .\.venv\Scripts\python.exe scripts/acquire.py ga4 --project YOUR_SANDBOX_PROJECT --start 2020-11-01 --end 2021-01-31
 ```
 
-The SDK uses paginated query results, not GCS or the Storage API. The projected
+The default SDK transport uses paginated query results. An optional Arrow-based
+Storage Read API transport is available for a verified no-billing sandbox:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e .[ga4-storage]
+.\.venv\Scripts\python.exe scripts/acquire.py ga4 --project YOUR_SANDBOX_PROJECT --start 2020-11-01 --end 2021-01-31 --transport storage
+```
+
+Both transports use the same dry-run, query, row count and immutable-partition
+checks. Storage Read failures stop the run; never link billing to bypass an
+error. No GCS export is used. The projected
 fields preserve nested event parameters, items, ecommerce and contextual
 records. Each source-day partition contains Parquet and a manifest with
 query text, count/export job IDs, estimates, source/actual counts, nested

@@ -10,6 +10,7 @@ dependencies = ["duckdb==1.4.1", "pytz==2025.2", "openpyxl==3.1.5", "pyarrow==21
 
 [project.optional-dependencies]
 ga4 = ["google-cloud-bigquery==3.38.0"]
+ga4-storage = ["google-cloud-bigquery==3.38.0", "google-cloud-bigquery-storage==2.43.0"]
 
 [tool.ruff]
 target-version = "py310"

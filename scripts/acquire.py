@@ -22,6 +22,7 @@ def main() -> None:
     parser.add_argument("--start", type=date.fromisoformat)
     parser.add_argument("--end", type=date.fromisoformat)
     parser.add_argument("--project")
+    parser.add_argument("--transport", choices=["rest", "storage"], default="rest")
     parser.add_argument("--archive", type=Path, help="Locally downloaded official UCI ZIP")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--profile-only", action="store_true")
@@ -37,7 +38,7 @@ def main() -> None:
         if not args.profile_only:
             if not args.project:
                 parser.error("GA4 requires --project for a verified no-billing sandbox")
-            ga4.acquire(ROOT, args.project, args.start, args.end)
+            ga4.acquire(ROOT, args.project, args.start, args.end, transport=args.transport)
         directories = [
             ROOT / "data/raw/ga4" / f"date={day}" for day in ga4.days(args.start, args.end)
         ]

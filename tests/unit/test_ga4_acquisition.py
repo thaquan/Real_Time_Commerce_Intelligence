@@ -1,4 +1,5 @@
 from datetime import date
+from types import SimpleNamespace
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -6,7 +7,7 @@ import pytest
 from google.cloud import bigquery
 
 from commerce_intelligence.acquisition import ga4
-from commerce_intelligence.acquisition.manifest import write_manifest
+from commerce_intelligence.acquisition.manifest import verify_manifest, write_manifest
 from commerce_intelligence.acquisition.profile import profile
 
 
@@ -106,3 +107,57 @@ def test_dry_run_budget_fails_before_execution():
 
     with pytest.raises(ValueError, match="exceeds budget"):
         ga4._query(Client(), "SELECT 1", ga4.MAX_BYTES_PER_QUERY)
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_storage_transport_reconciles_and_resumes(tmp_path, monkeypatch, complete):
+    day = ga4.START
+    fields = [
+        bigquery.SchemaField("event_date", "STRING"),
+        bigquery.SchemaField("event_timestamp", "INTEGER"),
+        bigquery.SchemaField(
+            "items",
+            "RECORD",
+            mode="REPEATED",
+            fields=[
+                bigquery.SchemaField("item_id", "STRING"),
+            ],
+        ),
+    ]
+    schema = pa.schema([pa.field(field.name, ga4._arrow_type(field)) for field in fields])
+    batch = pa.RecordBatch.from_pylist(
+        [
+            {
+                "event_date": "20201101",
+                "event_timestamp": 1604188800000000,
+                "items": [{"item_id": "synthetic-test-item"}],
+            },
+        ],
+        schema=schema,
+    )
+    calls = []
+    client = SimpleNamespace(close=lambda: None)
+    monkeypatch.setattr(ga4, "sandbox_client", lambda project: client)
+
+    def query(client, sql, budget):
+        calls.append(sql)
+        job = SimpleNamespace(job_id="test-only", total_bytes_processed=1)
+        if "COUNT(*)" in sql:
+            return job, [SimpleNamespace(row_count=1)], 1
+        return job, SimpleNamespace(total_rows=1, schema=fields), 1
+
+    monkeypatch.setattr(ga4, "_query", query)
+    monkeypatch.setattr(ga4, "_storage_batches", lambda *args: iter([batch] if complete else []))
+    target = tmp_path / "data/raw/ga4/date=2020-11-01"
+    if not complete:
+        with pytest.raises(ValueError, match="exported row count mismatch"):
+            ga4.acquire(tmp_path, "sample-test-project", day, day, transport="storage")
+        assert not target.exists()
+        return
+
+    result = ga4.acquire(tmp_path, "sample-test-project", day, day, transport="storage")
+    assert result[0]["transport"] == "storage"
+    assert verify_manifest(target)["row_count"] == 1
+    assert pq.ParquetFile(target / "events.parquet").read().to_pylist() == batch.to_pylist()
+    assert ga4.acquire(tmp_path, "sample-test-project", day, day, transport="storage") == result
+    assert len(calls) == 2
