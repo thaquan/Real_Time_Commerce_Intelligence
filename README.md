@@ -9,4 +9,8 @@ Free-first: no paid cloud services or billing activation in current scope. Devel
 
 ## Development checks
 
-Run `python -m venv .venv` (Python 3.10-3.13), then `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`, `.venv\Scripts\python.exe scripts/check_quality.py`. For the isolated Spark job run `docker compose --profile spark run --rm --no-deps spark`. The Spark job is a runtime smoke test, not a Kafka connector test. CI targets Python 3.10, 3.12 and 3.13; the official Spark image contains Python 3.10.12; GitHub execution requires a remote repository. Optional CDC and observability profiles are enabled only when required.
+Run `python -m venv .venv` (Python 3.10-3.13), then `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`, `.venv\Scripts\python.exe -m pip install -e .[ga4] --no-deps`, `.venv\Scripts\python.exe scripts/check_quality.py`. For the isolated Spark job run `docker compose --profile spark run --rm --no-deps spark`. The Spark job is a runtime smoke test, not a Kafka connector test. CI targets Python 3.10, 3.12 and 3.13; the official Spark image contains Python 3.10.12; GitHub execution requires a remote repository. Optional CDC and observability profiles are enabled only when required.
+
+## Data acquisition
+
+Use the [acquisition runbook](docs/runbook/data_acquisition.md) to acquire UCI, generate a labeled synthetic fixture, or extract GA4 through a verified no-billing sandbox. The [source dictionary](docs/data_dictionary/SOURCE_ACQUISITION.md) documents grain, provenance, time, currency and schema policies. Source data is stored locally and is not tracked.
