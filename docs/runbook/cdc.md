@@ -51,3 +51,36 @@ contain no previous lifecycle test and no concurrent writers. Otherwise use
 scripts/cdc_connect.py register and status without resetting offsets.
 Initial snapshot proof: 383 rows across seven tables, actual product
 insert/update/delete/tombstone and exact decimal strings 3.25 and 4.50.
+
+## Spark CDC archive and serving
+
+Use scripts/spark_cdc.py archive to consume the seven fixed topics into
+Parquet with --output and a separate --checkpoint. Supply --continuous
+for a processing-time trigger or omit it for AvailableNow. Pin the Spark
+Kafka connector to org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1 and
+use the existing Compose Spark service. The archive retains original
+Kafka coordinates and Base64 key/value bytes, partitioned by valid,
+invalid or tombstone route. Schema-enabled Debezium JSON is normalized
+with explicit source identity, key and operation checks, exact decimal
+strings and snapshot flags (including first/last collection markers).
+Invalid records remain in the archive and require review before acceptance.
+
+Run scripts/spark_cdc.py serve with --input pointing at the archive,
+--checkpoint to a distinct directory and --database to a dedicated CDC
+ClickHouse database. The SQL definitions under sql/clickhouse/cdc are
+separate from event analytics. Synchronous foreachBatch inserts are
+at-least-once; current state is selected by table/key, streaming-vs-initial
+snapshot rank, source LSN and Kafka offset. The tie-break hash is
+deterministic, not a global source sequence. Tombstones are audit-only;
+delete changes remain in latest state and are excluded from current state.
+This assumes a single source database, initial snapshot only, fixed topic
+partitions and preserved offsets. Do not reset/recreate topics, change
+partition counts or use a new snapshot epoch with the same serving state.
+Partition conflicts fail the serving query and require investigation.
+
+The initial controlled QA run (scripts/check_spark_cdc.py) read 387 Kafka
+records: 383 snapshot rows, one insert, update, delete and tombstone.
+Thirteen snapshot boundary-marker records were rejected in the first run;
+a corrected parser and fresh QA checkpoint/database reconciled all 387.
+A fresh serving checkpoint replayed 386 valid changes; 383 current keys
+and one deleted key remained unchanged.
