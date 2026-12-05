@@ -38,3 +38,16 @@ only before the connector starts; an active connector owns the slot.
 Repeated provisioning verifies permissions and preserves offsets.
 Observed: seven published tables, one insert and one delete found,
 9,280 bytes retained WAL, reserved slot, normal alert.
+
+## Debezium Kafka Connect
+
+Run scripts/cdc_connect.py prepare before starting Connect. The command creates
+seven fixed CDC topics with three partitions and three compacted internal
+Connect topics. The ignored local properties file is mounted read-only and
+referenced through FileConfigProvider; worker properties use CONNECT_ prefixes.
+Start connect with docker compose up -d --wait connect. Run the initial-only
+scripts/check_cdc_connect.py --output <new-local-proof.json> when the topics
+contain no previous lifecycle test and no concurrent writers. Otherwise use
+scripts/cdc_connect.py register and status without resetting offsets.
+Initial snapshot proof: 383 rows across seven tables, actual product
+insert/update/delete/tombstone and exact decimal strings 3.25 and 4.50.
