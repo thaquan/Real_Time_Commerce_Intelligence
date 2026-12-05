@@ -84,3 +84,19 @@ Thirteen snapshot boundary-marker records were rejected in the first run;
 a corrected parser and fresh QA checkpoint/database reconciled all 387.
 A fresh serving checkpoint replayed 386 valid changes; 383 current keys
 and one deleted key remained unchanged.
+
+## Financial reconciliation
+
+The latest order, payment and refund views feed a signed transaction
+ledger, one logical row per successful payment or refund. This is CDC
+financial state, not an additive extension of T04 event cashflow. Use it
+as the authoritative OLTP cashflow view for this synthetic database.
+Run scripts/check_cdc_reconciliation.py --database <cdc-db> --output
+<new-local-proof.json> only with source writers stopped and all CDC
+checkpoints caught up. It compares every column of all seven tables and
+transaction ledger identities, amounts, status counts and currency totals
+against a repeatable-read PostgreSQL snapshot. The recorded WAL LSN is a
+quiet-source cutoff, not a distributed atomic snapshot or arbitrary
+concurrent-read guarantee. Observed 383 rows, 60 orders, 40 successful
+payments and 20 refunds: USD 9500.67 paid, 3361.06 refunded, 6139.61 net,
+zero discrepancy.
