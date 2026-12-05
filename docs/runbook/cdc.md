@@ -100,3 +100,37 @@ quiet-source cutoff, not a distributed atomic snapshot or arbitrary
 concurrent-read guarantee. Observed 383 rows, 60 orders, 40 successful
 payments and 20 refunds: USD 9500.67 paid, 3361.06 refunded, 6139.61 net,
 zero discrepancy.
+
+## Connector restart and retention
+
+The controlled scripts/check_cdc_recovery.py test stops only the existing
+Connect service, creates a unique product, updates it twice, rolls back
+a separate insert and deletes the product while Connect is offline. It
+restarts Connect without resetting its slot or offsets, verifies the five
+Kafka arrivals (c/u/u/d/tombstone), absence of the rollback and lag
+reduction. Run only with no other source writers and use a new proof path.
+Observed unconfirmed WAL: 169728 bytes offline, 792 bytes after recovery;
+connector and task RUNNING. The QA runner never deletes an existing slot.
+
+Monitor scripts/cdc_postgres.py status, Connect status and Spark progress.
+WAL retention limits apply at PostgreSQL checkpoints; the Kafka data
+topics have bounded retention. Existing Spark checkpoints fail on lost
+Kafka offsets; a new earliest checkpoint alone cannot prove that the
+initial snapshot is still retained. Preserve the archive and checkpoints,
+verify complete source history before replay. If offsets or slot become
+invalid, stop ingestion, investigate and plan a reviewed new bootstrap
+with isolated state/namespace; do not blindly drop slots, reset offsets,
+truncate tables or delete volumes. No exactly-once physical insert, HA,
+or live concurrent transaction consistency guarantee is claimed.
+
+The follow-up scripts/check_spark_cdc_catchup.py reuses the initial QA
+archive and serving checkpoints after the controlled connector-outage
+test. It verifies five new Kafka rows (four valid, one tombstone), 392
+unique archived coordinates, 383 unchanged current rows, two deleted
+keys, and zero new input on an idle restart. Reconcile again with
+scripts/check_cdc_reconciliation.py: all 383 rows and 60 ledger entries
+remain exact after recovery. This fixture does not simulate host power
+loss or arbitrary concurrent source mutations.
+
+Final local quality gate: 115 tests passed, with live Kafka and PostgreSQL
+integration enabled; Ruff, SQLFluff, dependency and Compose checks passed.
